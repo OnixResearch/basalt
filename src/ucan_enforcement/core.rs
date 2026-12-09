@@ -10,7 +10,7 @@ use crate::ucan_profile::VerifiedUcanAuthorityInput;
 use crate::{CapabilityGrant, EnforcementRequest, Policy};
 use ucan::{
     OperationBinding, OperationProfileAdmission, OperationProfileAdmissionError,
-    OperationProfileId, RequestBindingDigest, VerificationTime,
+    OperationProfileId, RequestBindingDigest,
 };
 
 pub(super) const OPERATION_PROFILE_DOMAIN: &[u8] = b"basalt/operation-profile/v1";
@@ -64,7 +64,7 @@ pub fn bind_enforcement_action(
         return Err(UcanEnforcementReason::ScopeDenied);
     }
     for field in [request.contract(), request.resource(), request.ability()] {
-        if !bounded_request_field(field) {
+        if !crate::bounded_non_empty_text(field, MAXIMUM_REQUEST_FIELD_BYTES) {
             return Err(UcanEnforcementReason::LimitExceeded);
         }
     }
@@ -81,30 +81,9 @@ pub fn bind_enforcement_action(
 
 // r[impl basalt.ucan_token_flow.process_execution]
 fn exact_process_resource(resource: &str) -> bool {
-    let Some(digest) = resource.strip_prefix(EnforcementAction::ProcessExecute.resource_prefix())
-    else {
-        return false;
-    };
-    digest.len() == BLAKE3_HEX_LENGTH
-        && digest
-            .bytes()
-            .all(|byte| byte.is_ascii_digit() || (b'a'..=b'f').contains(&byte))
-}
-
-pub(super) fn build_authority_decision(
-    policy: &Policy,
-    trusted_policy_ref: &BasaltPolicyRef,
-    request: &EnforcementRequest,
-    verified: &VerifiedUcanAuthorityInput,
-    verification_time: VerificationTime,
-) -> Result<AuthorityDecision, UcanEnforcementReason> {
-    build_authority_decision_with_time(
-        policy,
-        trusted_policy_ref,
-        request,
-        verified,
-        &verification_time.as_unix_seconds().to_be_bytes(),
-    )
+    resource
+        .strip_prefix(EnforcementAction::ProcessExecute.resource_prefix())
+        .is_some_and(crate::is_canonical_blake3_hex)
 }
 
 pub fn build_final_authority_decision(
@@ -123,7 +102,7 @@ pub fn build_final_authority_decision(
     )
 }
 
-fn build_authority_decision_with_time(
+pub(super) fn build_authority_decision_with_time(
     policy: &Policy,
     trusted_policy_ref: &BasaltPolicyRef,
     request: &EnforcementRequest,
@@ -233,12 +212,6 @@ fn derive_reference(domain: &[u8], fields: &[&[u8]]) -> Option<[u8; BLAKE3_DIGES
         hasher.update(field);
     }
     Some(*hasher.finalize().as_bytes())
-}
-
-fn bounded_request_field(value: &str) -> bool {
-    !value.is_empty()
-        && value.len() <= MAXIMUM_REQUEST_FIELD_BYTES
-        && !value.chars().any(char::is_control)
 }
 
 pub fn format_digest(digest: [u8; BLAKE3_DIGEST_BYTES]) -> String {
