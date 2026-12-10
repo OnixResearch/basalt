@@ -4,7 +4,7 @@ use crate::authority_core::{
     AuthorityAdapterError, AuthorityCaveatDisposition, AuthorityClaim, AuthorityDecision,
     AuthorityEvidence, AuthorityReplayDisposition, BasaltPolicyRef, REQUIRED_AUTHORITY_NON_CLAIMS,
     UcanVerificationReceiptRef, VerificationRefDisposition, VerifiedGrantBinding,
-    VerifiedGrantKind, adapt_enforcement_request, evaluate_authority, is_blake3_reference,
+    VerifiedGrantKind, adapt_enforcement_request, evaluate_authority,
 };
 use crate::ucan_profile::VerifiedUcanAuthorityInput;
 use crate::{CapabilityGrant, EnforcementRequest, Policy};
@@ -18,10 +18,6 @@ const REQUEST_BINDING_DOMAIN: &[u8] = b"basalt/ucan-enforcement-request/v1";
 const VERIFIED_GRANT_REFERENCE_DOMAIN: &[u8] = b"basalt/ucan-enforcement-grant/v1";
 const VERIFICATION_RECEIPT_REFERENCE_DOMAIN: &[u8] = b"basalt/ucan-enforcement-verification/v1";
 const BLAKE3_REFERENCE_PREFIX: &str = "blake3:";
-const HEX_CHARACTERS_PER_BYTE: usize = 2;
-const HEX_RADIX: u8 = 16;
-const HEX_ALPHA_OFFSET: u8 = 10;
-const BLAKE3_HEX_LENGTH: usize = BLAKE3_DIGEST_BYTES * HEX_CHARACTERS_PER_BYTE;
 const MAXIMUM_REQUEST_FIELD_BYTES: usize = 4_096;
 
 #[derive(Clone, Copy)]
@@ -222,31 +218,9 @@ pub fn format_digest(digest: [u8; BLAKE3_DIGEST_BYTES]) -> String {
 }
 
 pub fn decode_blake3_reference(reference: &str) -> Option<[u8; BLAKE3_DIGEST_BYTES]> {
-    if !is_blake3_reference(reference) {
-        return None;
-    }
-    let hex = reference.strip_prefix(BLAKE3_REFERENCE_PREFIX)?;
-    if hex.len() != BLAKE3_HEX_LENGTH {
-        return None;
-    }
-    let bytes = hex.as_bytes();
-    let mut digest = [0_u8; BLAKE3_DIGEST_BYTES];
-    for (index, output) in digest.iter_mut().enumerate() {
-        let high_index = index.checked_mul(HEX_CHARACTERS_PER_BYTE)?;
-        let low_index = high_index.checked_add(1)?;
-        *output = hex_nibble(bytes[high_index])?
-            .checked_mul(HEX_RADIX)?
-            .checked_add(hex_nibble(bytes[low_index])?)?;
-    }
-    Some(digest)
-}
-
-const fn hex_nibble(byte: u8) -> Option<u8> {
-    match byte {
-        b'0'..=b'9' => Some(byte - b'0'),
-        b'a'..=b'f' => Some(byte - b'a' + HEX_ALPHA_OFFSET),
-        _ => None,
-    }
+    content_identity_core::Digest::from_prefixed_hex(reference, BLAKE3_REFERENCE_PREFIX)
+        .ok()
+        .map(|digest| *digest.as_bytes())
 }
 
 #[cfg(test)]

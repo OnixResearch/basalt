@@ -87,8 +87,6 @@ pub use policy_cache::{
 pub use revocation_view_core;
 pub use ucan;
 
-const CANONICAL_BLAKE3_HEX_LEN: usize = 64;
-
 pub(crate) fn update_framed_blake3_be(hasher: &mut blake3::Hasher, value: &[u8]) {
     let length = u64::try_from(value.len()).expect("framed BLAKE3 field length must fit u64");
     hasher.update(&length.to_be_bytes());
@@ -107,10 +105,7 @@ pub(crate) fn bounded_non_empty_text(value: &str, max_bytes: usize) -> bool {
 }
 
 pub(crate) fn is_canonical_blake3_hex(value: &str) -> bool {
-    value.len() == CANONICAL_BLAKE3_HEX_LEN
-        && value
-            .bytes()
-            .all(|byte| byte.is_ascii_digit() || (b'a'..=b'f').contains(&byte))
+    content_identity_core::is_blake3_hex(value)
 }
 
 use serde::Deserialize;
