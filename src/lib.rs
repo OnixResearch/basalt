@@ -62,6 +62,7 @@ pub mod authority_core;
 pub mod cli_fs;
 #[cfg(feature = "durable-authority")]
 pub mod durable_authority;
+pub mod generation_seal;
 pub mod kiln;
 pub mod license_consumption;
 pub mod mantle;
